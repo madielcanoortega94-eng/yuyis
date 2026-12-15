@@ -1,0 +1,273 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YUYIS - Gestión Financiera</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ font-family:Arial,sans-serif;
+ background:#f1f4f9;
+ color:#182235;
+}
+header{
+ background:#142b50;
+ color:white;
+ padding:25px 20px;
+ border-radius:0 0 22px 22px;
+}
+header h1{margin:0;font-size:28px}
+header p{margin:7px 0 0;color:#bdcbe0}
+main{padding:20px;max-width:550px;margin:auto}
+.card{
+ background:white;
+ padding:20px;
+ border-radius:16px;
+ margin-bottom:16px;
+ box-shadow:0 3px 12px #0000000b;
+}
+h2{font-size:19px;margin-top:0}
+input,select{
+ width:100%;
+ padding:14px;
+ border:1px solid #dce2eb;
+ border-radius:10px;
+ margin:8px 0 14px;
+ font-size:15px;
+ background:white;
+}
+button{
+ width:100%;
+ border:0;
+ padding:15px;
+ border-radius:11px;
+ background:#1769e0;
+ color:white;
+ font-size:16px;
+ font-weight:bold;
+ margin-top:8px;
+}
+.secondary{background:#142b50}
+.green{background:#159765}
+.red{background:#d94343}
+.stat{
+ display:flex;
+ justify-content:space-between;
+ padding:12px 0;
+ border-bottom:1px solid #eee;
+}
+.hidden{display:none}
+small{color:#718096}
+</style>
+</head>
+<body>
+
+<header>
+<h1>YUYIS</h1>
+<p>Gestión inteligente de cobranzas</p>
+</header>
+
+<main>
+
+<section id="login" class="card">
+<h2>Bienvenido</h2>
+<p>Ingresa a tu cuenta</p>
+
+<select id="role">
+<option value="admin">Administrador</option>
+<option value="collector">Cobrador</option>
+</select>
+
+<input id="username" placeholder="Usuario">
+<input id="password" type="password" placeholder="Contraseña">
+
+<button onclick="login()">Iniciar sesión</button>
+<small>Prototipo de visualización</small>
+</section>
+
+<section id="dashboard" class="hidden">
+
+<div class="card">
+<h2 id="welcome">Panel principal</h2>
+<p id="date"></p>
+<button class="red" onclick="logout()">Cerrar sesión</button>
+</div>
+
+<div id="adminPanel" class="hidden">
+
+<div class="card">
+<h2>Resumen general</h2>
+<div class="stat"><span>Efectivo recibido</span><b id="cash">$0</b></div>
+<div class="stat"><span>Transferencias</span><b id="transfer">$0</b></div>
+<div class="stat"><span>Total recaudado</span><b id="total">$0</b></div>
+</div>
+
+<div class="card">
+<h2>Gestión de cobradores</h2>
+<input id="collectorName" placeholder="Nombre del cobrador">
+<input id="collectorRoute" placeholder="Nombre de la ruta">
+<button onclick="addCollector()">Crear cobrador</button>
+<div id="collectors"></div>
+</div>
+
+<div class="card">
+<h2>Movimientos registrados</h2>
+<div id="movements"></div>
+</div>
+
+</div>
+
+<div id="collectorPanel" class="hidden">
+
+<div class="card">
+<h2>Registrar pago</h2>
+<input id="client" placeholder="Nombre del cliente">
+<input id="amount" type="number" placeholder="Importe del pago">
+<select id="method">
+<option value="Efectivo">Efectivo</option>
+<option value="Transferencia">Transferencia</option>
+</select>
+<button class="green" onclick="payment()">Registrar pago</button>
+</div>
+
+<div class="card">
+<h2>Mi jornada</h2>
+<p>Inicio de sesión: <b id="startTime">--</b></p>
+<button class="secondary" onclick="locationGPS()">Registrar visita y ubicación GPS</button>
+<p id="gps">Ubicación pendiente</p>
+</div>
+
+<div class="card">
+<h2>Mis pagos de hoy</h2>
+<div id="myPayments"></div>
+</div>
+
+</div>
+</section>
+</main>
+
+<script>
+let currentRole="";
+let currentUser="";
+let payments=JSON.parse(localStorage.getItem("yuyisPayments")||"[]");
+let collectors=JSON.parse(localStorage.getItem("yuyisCollectors")||"[]");
+
+function login(){
+ currentRole=document.getElementById("role").value;
+ currentUser=document.getElementById("username").value.trim();
+ let pass=document.getElementById("password").value;
+
+ if(!currentUser||!pass){
+ alert("Completa usuario y contraseña");
+ return;
+ }
+
+ if(currentRole==="admin" &&
+ (currentUser!=="admin"||pass!=="1234")){
+ alert("Credenciales incorrectas");
+ return;
+ }
+
+ document.getElementById("login").classList.add("hidden");
+ document.getElementById("dashboard").classList.remove("hidden");
+ document.getElementById("welcome").textContent=
+ "Hola, "+currentUser;
+ document.getElementById("date").textContent=
+ new Date().toLocaleDateString("es-AR");
+
+ if(currentRole==="admin"){
+ document.getElementById("adminPanel").classList.remove("hidden");
+ updateAdmin();
+ }else{
+ document.getElementById("collectorPanel").classList.remove("hidden");
+ document.getElementById("startTime").textContent=
+ new Date().toLocaleTimeString("es-AR");
+ updateCollector();
+ }
+}
+
+function logout(){
+ location.reload();
+}
+
+function payment(){
+ let client=document.getElementById("client").value.trim();
+ let amount=Number(document.getElementById("amount").value);
+ let method=document.getElementById("method").value;
+
+ if(!client||amount<=0){
+ alert("Ingresa cliente e importe válido");
+ return;
+ }
+
+ payments.push({
+ client,amount,method,
+ collector:currentUser,
+ date:new Date().toLocaleString("es-AR")
+ });
+
+ localStorage.setItem("yuyisPayments",JSON.stringify(payments));
+
+ document.getElementById("client").value="";
+ document.getElementById("amount").value="";
+ alert("Pago registrado correctamente");
+ updateCollector();
+}
+
+function updateCollector(){
+ let mine=payments.filter(p=>p.collector===currentUser);
+ document.getElementById("myPayments").innerHTML=
+ mine.map(p=>`<div class="stat">
+ <span>${p.client}<br><small>${p.method}</small></span>
+ <b>$${p.amount.toLocaleString("es-AR")}</b>
+ </div>`).join("")||"Sin pagos registrados";
+}
+
+function updateAdmin(){
+ let cash=payments.filter(p=>p.method==="Efectivo")
+ .reduce((s,p)=>s+p.amount,0);
+ let transfer=payments.filter(p=>p.method==="Transferencia")
+ .reduce((s,p)=>s+p.amount,0);
+
+ document.getElementById("cash").textContent="$"+cash.toLocaleString("es-AR");
+ document.getElementById("transfer").textContent="$"+transfer.toLocaleString("es-AR");
+ document.getElementById("total").textContent="$"+(cash+transfer).toLocaleString("es-AR");
+
+ document.getElementById("movements").innerHTML=
+ payments.map(p=>`<div class="stat">
+ <span>${p.client}<br><small>${p.collector} - ${p.method}</small></span>
+ <b>$${p.amount.toLocaleString("es-AR")}</b>
+ </div>`).join("")||"Sin movimientos";
+}
+
+function addCollector(){
+ let name=document.getElementById("collectorName").value.trim();
+ let route=document.getElementById("collectorRoute").value.trim();
+ if(!name||!route){alert("Completa los datos");return;}
+ collectors.push({name,route});
+ localStorage.setItem("yuyisCollectors",JSON.stringify(collectors));
+ document.getElementById("collectors").innerHTML=
+ collectors.map(c=>`<p>${c.name} - Ruta ${c.route}</p>`).join("");
+ document.getElementById("collectorName").value="";
+ document.getElementById("collectorRoute").value="";
+}
+
+function locationGPS(){
+ if(!navigator.geolocation){
+ alert("GPS no disponible");
+ return;
+ }
+ navigator.geolocation.getCurrentPosition(pos=>{
+ document.getElementById("gps").textContent=
+ "Latitud: "+pos.coords.latitude+
+ " | Longitud: "+pos.coords.longitude;
+ },()=>alert("No se pudo obtener la ubicación"),
+ {enableHighAccuracy:true});
+}
+</script>
+</body>
+</html>
+
